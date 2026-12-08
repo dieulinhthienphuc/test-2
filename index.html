@@ -192,7 +192,7 @@ h3{font-size:14px;margin:18px 0 6px}
 <select id="sort" class="field"><option value="">Thứ tự web</option><option value="asc">Giá thấp đến cao</option><option value="desc">Giá cao đến thấp</option></select>
 </div>
 <div class="bar" style="margin-top:8px">
-<label class="tg"><input type="checkbox" id="fCombo"> Chỉ món được combo</label>
+<label class="tg"><input type="checkbox" id="fCombo"> Chỉ món được ưu đãi</label>
 <label class="tg"><input type="checkbox" id="fSale"> Chỉ hàng sale</label>
 <label class="tg"><input type="checkbox" id="greet" checked> Kèm lời chào + hỏi size</label>
 <label class="tg"><input type="checkbox" id="link"> Kèm link khi copy</label>
@@ -286,7 +286,7 @@ function matFor(p,color){const e=MATV[p.h];if(!e)return p.m;
  if(same.length===1&&same[0][0]===bs(same[0][0]))return same[0][1];
  if(same.some(([c])=>c===bs(c)))return'';
  const rest=e.find(x=>x[0].includes('*'));return rest?rest[1]:''}
-const PROMO={on:new Date()<=new Date(2026,10,30,23,59,59),pct:14};
+const PROMO={on:new Date()>=new Date(2026,11,8)&&new Date()<=new Date(2026,11,31,23,59,59),pct2:7,pct3:10};
 const $=s=>document.querySelector(s);
 const uniq=a=>[...new Set(a.filter(Boolean))];
 const ORDER=['FREESIZE','FREE SIZE','XXS','XS','S','M','L','XL','XXL','2XL','3XL'];
@@ -296,7 +296,7 @@ const fm=v=>Math.round(v/1000)+'k';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const kh=()=>$('#kh').value;
 const side=p=>{if(p.sale)return null;if(p.cat==='bot')return /quần áo dài/i.test(p.n)?null:'bot';if(p.cat==='top')return(!p.t||p.t==='Sơ mi'||p.t==='Áo kiểu')?'top':null;return null};
-const combo=p=>!!side(p);
+const combo=p=>elig(p);
 function prep(p){p.c=uniq(p.v.map(v=>v[0]));p.s=sz(uniq(p.v.map(v=>v[1])));
  const pr=p.v.map(v=>v[2]);p.pmin=Math.min(...pr);p.pmax=Math.max(...pr);p.a=p.v.some(v=>v[3]);}
 D.forEach((p,i)=>{p.id=i;p.f=FORM[p.h]||'';if(MATV[p.h])p.m=matAll(p);prep(p);p.k=norm([p.n,p.t,p.c.join(' '),p.s.join(' '),p.m,p.f,p.z||''].join(' '))});
@@ -443,7 +443,7 @@ function infoText(p){
  return L.join('\n');
 }
 function card(p){
- const b=[];if(p.sale)b.push('<span class="bd s">SALE</span>');if(PROMO.on&&combo(p))b.push('<span class="bd c">Combo</span>');
+ const b=[];if(p.sale)b.push('<span class="bd s">SALE</span>');if(PROMO.on&&elig(p))b.push('<span class="bd c">Ưu đãi</span>');
  const url='https://realclothes.co/products/'+p.h;
  const cols=p.c.map(c=>colorOut(p,c)?c+' (hết)':c).join(', ');
  return `<div class="card" data-id="${p.id}">
@@ -477,22 +477,24 @@ const gp=it=>it.p||D[it.id];
 const vOf=it=>{const p=gp(it);return p.v.find(v=>v[0]===it.c&&v[1]===it.s)||p.v[0]};
 const autoOn=()=>$('#dAuto').checked&&$('#dType').value==='%';
 const gPct=()=>Math.min(100,Math.max(0,+$('#dVal').value||0));
-const elig=p=>!p.sale;
+const elig=p=>!p.sale&&p.cat!=='acc';
 const hasOv=it=>it.d!=null&&String(it.d).trim()!=='';
 const pctOf=it=>hasOv(it)?Math.min(100,Math.max(0,+String(it.d).replace(',','.')||0)):elig(gp(it))?gPct():0;
 const lineDisc=it=>{const l=vOf(it)[2]*it.q;return Math.round(l*pctOf(it)/100/1000)*1000};
 function calc(){
- let sub=0;const tops=[],bots=[];let hasSale=false;
- Q.forEach(it=>{const p=gp(it),v=vOf(it),line=v[2]*it.q;sub+=line;
-  if(p.sale)hasSale=true;
-  const sd=side(p);if(sd)for(let i=0;i<it.q;i++)(sd==='top'?tops:bots).push(v[2]);});
+ let sub=0,eligibleSub=0,eligibleCount=0;
+ Q.forEach(it=>{
+  const p=gp(it),v=vOf(it),line=v[2]*it.q;
+  sub+=line;
+  if(elig(p)){eligibleSub+=line;eligibleCount+=it.q;}
+ });
  const dv=Math.max(0,+$('#dVal').value||0);
- const other=autoOn()?Q.reduce((a,it)=>a+lineDisc(it),0):Math.min(sub,$('#dType').value==='%'?Math.round(sub*Math.min(dv,100)/100/1000)*1000:Math.round(dv*1000));
- tops.sort((a,b)=>b-a);bots.sort((a,b)=>b-a);
- const pairs=Math.min(tops.length,bots.length);
- let cb=0;for(let i=0;i<pairs;i++)cb+=tops[i]+bots[i];
- const cDisc=Math.round(cb*PROMO.pct/100);
- return{sub,other,pairs,cDisc,tops:tops.length,bots:bots.length,hasSale};
+ const other=autoOn()
+  ?Q.reduce((a,it)=>a+lineDisc(it),0)
+  :Math.min(sub,$('#dType').value==='%'?Math.round(sub*Math.min(dv,100)/100/1000)*1000:Math.round(dv*1000));
+ const pct=eligibleCount>=3?PROMO.pct3:eligibleCount===2?PROMO.pct2:0;
+ const promoDisc=Math.round(eligibleSub*pct/100/1000)*1000;
+ return{sub,other,eligibleSub,eligibleCount,pct,promoDisc};
 }
 const capF=w=>w[0].toUpperCase()+w.slice(1);
 function quoteText(r,mode){
@@ -506,12 +508,12 @@ function quoteText(r,mode){
    if(p.h&&$('#link').checked)L.push('https://realclothes.co/products/'+p.h);});
   const oLab=$('#dName').value.trim()||(autoOn()?gPct()+'%':$('#dType').value==='%'?gPct()+'%':F(r.other));
   const tot=(after,lab)=>after<r.sub?(en?`Total: ${F(r.sub)}, after ${lab} discount: ${F(after)}`:`Tổng: ${fm(r.sub)} giảm ${lab} còn ${fm(after)}`):(en?`Total: ${F(r.sub)}`:`Tổng: ${fm(r.sub)}`);
-  if(mode==='combo')L.push(tot(r.sub-r.cDisc,'COMBO '+PROMO.pct+'%'));
+  if(mode==='promo'&&r.pct)L.push(tot(r.sub-r.promoDisc,'ƯU ĐÃI '+r.pct+'%'));
   else L.push(tot(r.sub-r.other,oLab));
   return L.join('\n');
 }
-let mode='combo';
-function effMode(r){return mode==='combo'&&PROMO.on&&r.pairs>0?'combo':'none'}
+let mode='promo';
+function effMode(r){return mode==='promo'&&PROMO.on&&r.pct>0?'promo':'none'}
 function exHint(H){if(!autoOn()||!gPct())return;const ex=Q.filter(it=>!elig(gp(it))&&!hasOv(it)).map(it=>gp(it).n);
  if(ex.length)H.push(`<div class="hint" style="background:var(--soft);color:var(--sale)">Không áp dụng ưu đãi ${gPct()}%: ${ex.map(esc).join(', ')}. Muốn vẫn giảm thì điền % ở món đó.</div>`)}
 function renderQ(){
@@ -522,7 +524,7 @@ function renderQ(){
   const cs=p.c.length?`<select data-qc="${i}">${p.c.map(c=>`<option ${c===it.c?'selected':''} value="${esc(c)}">${esc(c)}${colorOut(p,c)?' (hết)':''}</option>`).join('')}</select>`:'';
   const ss=uniq(p.v.filter(x=>x[0]===it.c).map(x=>x[1]));
   const sS=ss.length?`<select data-qs="${i}">${sz(ss).map(s=>{const vv=p.v.find(x=>x[0]===it.c&&x[1]===s);return`<option ${s===it.s?'selected':''} value="${esc(s)}">${esc(s)}${vv&&!vv[3]?' (hết)':''}</option>`}).join('')}</select>`:'';
-  const tag=it.p&&!combo(p)?'<span class="tag">Món tự nhập'+(p.sale?', hàng sale':'')+'</span>':p.sale?'<span class="tag s">Hàng sale, không áp dụng KM</span>':combo(p)?`<span class="tag c">Tính combo (${side(p)==='top'?'áo':'váy/quần'})</span>`:p.cat==='acc'?'<span class="tag">Phụ kiện</span>':'<span class="tag">'+(p.cat==='bot'?'Quần áo dài, không thuộc combo':p.cat==='top'?'Áo thun/dệt kim, không thuộc combo':'Không thuộc combo')+'</span>';
+  const tag=p.sale?'<span class="tag s">Hàng sale, không áp dụng KM</span>':p.cat==='acc'?'<span class="tag">Phụ kiện, không áp dụng KM</span>':it.p?'<span class="tag">Món tự nhập</span>':'<span class="tag c">Được tính ưu đãi</span>';
   return`<div class="qi">${p.i?`<img src="${p.i}" alt="">`:'<span></span>'}<div><div class="qn">${esc(p.n)}</div>${tag}${v[3]?'':' <span class="tag s">Phân loại này đã hết</span>'}${chkTxt(p)}
   <div class="qr">${cs}${sS}<span class="qty"><button data-qm="${i}" aria-label="Bớt">-</button><span>${it.q}</span><button data-qp="${i}" aria-label="Thêm">+</button></span><span class="qp">${fm(v[2]*it.q)}</span></div>
   ${autoOn()?(()=>{const pc=pctOf(it),ov=hasOv(it),el=elig(p),inp=`<input type="text" inputmode="decimal" data-qpct="${i}" value="${ov?esc(it.d):''}" placeholder="${el?gPct():0}" aria-label="Phần trăm giảm món này">%`;
@@ -533,18 +535,20 @@ function renderQ(){
  const H=[];
  H.push(`<div class="l"><span>Tạm tính</span><span>${fm(r.sub)}</span></div>`);
  if(PROMO.on){
-  H.push(`<div class="l"><span>Combo ${PROMO.pct}% (${r.pairs} cặp)</span><span>${r.pairs?'-'+fm(r.cDisc)+' → '+fm(r.sub-r.cDisc):'chưa đủ'}</span></div>`);
-  if(r.other)H.push(`<div class="l"><span>${esc($('#dName').value.trim()||'Giảm khác')}</span><span>-${fm(r.other)} (không cộng với combo)</span></div>`);
+  H.push(`<div class="l"><span>Số món hợp lệ</span><span>${r.eligibleCount} món</span></div>`);
+  if(r.pct)H.push(`<div class="l"><span>Ưu đãi mua nhiều (${r.pct}%)</span><span>-${fm(r.promoDisc)} → ${fm(r.sub-r.promoDisc)}</span></div>`);
+  else H.push(`<div class="l"><span>Ưu đãi mua nhiều</span><span>${r.eligibleCount} món hợp lệ, cần từ 2 món</span></div>`);
+  if(r.other)H.push(`<div class="l"><span>${esc($('#dName').value.trim()||'Ưu đãi riêng')}</span><span>-${fm(r.other)}</span></div>`);
   H.push(`<div class="modes">Báo cho khách:
-   ${[['combo','Combo '+PROMO.pct+'%'],['none','Không KM / ưu đãi riêng']].map(([k,l])=>`<label><input type="radio" name="mode" value="${k}" ${mode===k?'checked':''}>${l}</label>`).join('')}</div>`);
-  const hints=[];
-  if(r.tops>r.bots)hints.push(`Thêm ${r.tops-r.bots} váy/quần (không sale, trừ quần áo dài) để được thêm cặp combo giảm ${PROMO.pct}%.`);
-  else if(r.bots>r.tops)hints.push(`Thêm ${r.bots-r.tops} áo sơ mi/áo kiểu (không sale) để được thêm cặp combo giảm ${PROMO.pct}%.`);
-  if(r.pairs>0&&r.tops!==r.bots)hints.push('Món lẻ còn lại nên tách thành đơn riêng (theo tích điểm), các cặp combo nhập chung 1 bill giảm '+PROMO.pct+'%.');
-  if(hints.length)H.push(`<div class="hint">${hints.join('<br>')}</div>`);
-  exHint(H);
- }else{if(r.other)H.push(`<div class="l"><span>${esc($('#dName').value.trim()||'Giảm khác')}</span><span>-${fm(r.other)}</span></div>`);exHint(H)}
- const pay=m==='combo'?r.sub-r.cDisc:r.sub-r.other;
+   ${[['promo','Ưu đãi mua nhiều'],['none','Không áp dụng / ưu đãi riêng']].map(([k,l])=>`<label><input type="radio" name="mode" value="${k}" ${m===k?'checked':''}>${l}</label>`).join('')}</div>`);
+  const excluded=Q.filter(it=>!elig(gp(it))).map(it=>gp(it).n);
+  if(excluded.length)H.push(`<div class="hint">Không tính vào ưu đãi: ${uniq(excluded).map(esc).join(', ')} (hàng sale / phụ kiện).</div>`);
+  if(r.pct)H.push(`<div class="hint">Ưu đãi ${r.pct}% chỉ tính trên giá các món hợp lệ; không cộng chung với chương trình hoặc mã giảm khác. Đơn đổi không áp dụng.</div>`);
+ }else{
+  if(r.other)H.push(`<div class="l"><span>${esc($('#dName').value.trim()||'Ưu đãi riêng')}</span><span>-${fm(r.other)}</span></div>`);
+  H.push('<div class="hint">Chương trình mua nhiều giảm nhiều chưa hoặc đã hết thời gian áp dụng.</div>');
+ }
+ const pay=m==='promo'&&r.pct? r.sub-r.promoDisc : r.sub-r.other;
  H.push(`<div class="l big"><span>Khách trả</span><span>${fm(pay)}</span></div>`);
  $('#sum').innerHTML='<div class="sum">'+H.join('')+'</div>';
  renderMsgs(quoteText(r,m));
@@ -597,7 +601,7 @@ $('#checkAll').onclick=async e=>{const b=e.target;if(!Q.length)return;b.textCont
  await Promise.all(uniq(Q.filter(it=>!it.p).map(it=>String(it.id))).map(id=>liveCheck(D[id])));
  Q.filter(it=>!it.p).forEach(it=>{const p=D[it.id];if(!p.v.find(v=>v[0]===it.c&&v[1]===it.s)){const v=firstAvail(p,it.c);it.c=v[0];it.s=v[1]}rerenderCard(p)});
  b.textContent='Kiểm hàng các món này';renderQ()};
-const QDEF='Real chào {kh}, em báo giá mẫu {kh} đang quan tâm ạ';
+const QDEF='Real chào {kh} ạ ^^';
 const PKEYS=['lang','qOpen','dName','dVal','dType','dAuto','kh','link','mat','greet'];
 function saveP(){const o={};PKEYS.forEach(k=>{const e=$('#'+k);o[k]=e.type==='checkbox'?e.checked:e.value});try{localStorage.setItem('rc_pref',JSON.stringify(o))}catch(e){}}
 (function loadP(){let o={};try{o=JSON.parse(localStorage.getItem('rc_pref')||'{}')}catch(e){}
@@ -640,8 +644,12 @@ $('#cAdd').onclick=()=>{const n=$('#cN').value.trim(),pr=Math.round((+$('#cP').v
 $('#fab').onclick=()=>{$('#aside').classList.add('open');$('#closeP').hidden=false};
 $('#closeP').onclick=()=>{$('#aside').classList.remove('open');$('#closeP').hidden=true};
 $('#promo').innerHTML=PROMO.on
- ?`<b>BLACK FRIDAY 21/11 - 30/11</b>, áp dụng toàn hệ thống.<br><b>Combo ${PROMO.pct}%</b> (mã COMBO14): áo sơ mi hoặc áo kiểu + váy, hoặc áo sơ mi hoặc áo kiểu + quần (trừ quần áo dài). Mỗi combo (1 áo + 1 váy/quần) được giảm ${PROMO.pct}%, món lẻ không giảm.<br>Khách mua lẻ món thì tách bill. Ví dụ 2 quần + 1 áo: tách 2 đơn (đơn 1: 1 quần + 1 áo giảm ${PROMO.pct}%, đơn 2: quần còn lại theo tích điểm). 2 quần + 2 áo: nhập thành 1 bill giảm ${PROMO.pct}%.<br>Không áp dụng cùng CTKM hay mã giảm khác (CMSN...), không áp dụng hàng sale, không áp dụng đơn đổi.<br><b>Đổi hàng</b> (trong 7 ngày kể từ ngày mua): đổi size thì vẫn giữ giảm giá, kể cả khi đã hết thời hạn KM. Đổi mẫu trong chương trình (váy đổi váy, quần đổi quần, sơ mi đổi sơ mi, áo kiểu đổi áo kiểu) vẫn giữ giảm giá nếu còn trong thời hạn KM, hết thời hạn thì mất KM. Đổi mẫu ngoài chương trình thì không cho.`
- :'Đợt Black Friday 21/11 - 30/11 đã kết thúc, máy tính chỉ tính giá gốc.';
+ ?`<b>MUA NHIỀU GIẢM NHIỀU (08/12 - 31/12)</b>, áp dụng tại cửa hàng và online.<br>
+ <b>2 món: giảm 7%</b> (mã <b>2MON</b>).<br>
+ <b>3 món trở lên: giảm 10%</b> (mã <b>3MON</b>).<br>
+ <b>Không áp dụng chung với:</b> các chương trình khuyến mãi, chương trình quà tặng tháng 12 hoặc mã giảm khác; sản phẩm sale, phụ kiện, voucher; đơn hàng đổi.<br>
+ <b>Đổi hàng:</b> đổi size/màu ngang giá không mất khuyến mãi. Đổi mẫu trong thời gian chạy chương trình vẫn giữ khuyến mãi; đổi mẫu sau thời gian chạy chương trình sẽ mất khuyến mãi. Không được đổi qua sản phẩm sale, final sale hoặc sản phẩm sale trong chương trình khuyến mãi.`
+ :'Chương trình Mua nhiều giảm nhiều (08/12 - 31/12) hiện không trong thời gian áp dụng.';
 /* ---------- chọn phân loại (món nhiều giá) ---------- */
 let PK=null;
 function variantText(p,v){
