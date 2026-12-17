@@ -224,8 +224,8 @@ h3{font-size:14px;margin:18px 0 6px}
 </div>
 <div class="disc">
 <label class="full">Câu mở đầu báo giá<input id="qOpen" class="field"></label>
-<label>Tên ưu đãi<input id="dName" class="field" placeholder="FLASH SALE, thẻ TV..."></label>
-<label>Giảm<span class="dv"><input id="dVal" class="field" type="number" min="0" step="any" inputmode="decimal" placeholder="0"><select id="dType" class="field" aria-label="Đơn vị giảm"><option value="k">k</option><option value="%">%</option></select></span></label>
+<label>Tên FLASH SALE<input id="dName" class="field" placeholder="FLASH SALE, thẻ TV..."></label>
+<label>Giảm FLASH SALE<span class="dv"><input id="dVal" class="field" type="number" min="0" step="any" inputmode="decimal" placeholder="0"><select id="dType" class="field" aria-label="Đơn vị giảm"><option value="k">k</option><option value="%">%</option></select></span></label>
 <label class="tg auto full"><input type="checkbox" id="dAuto"> Tự áp dụng % cho từng món (hàng sale tự loại ra)</label>
 </div></div>
 <div id="sum"></div>
@@ -502,11 +502,12 @@ function quoteText(r,mode){
   const L=[fill($('#qOpen').value.trim()||(en?QDEF_EN:QDEF)),''];
   Q.forEach((it,i)=>{const p=gp(it),v=vOf(it);
    const na=autoOn()&&gPct()&&!pctOf(it)?(en?' (sale item, offer not applicable)':' (hàng sale, không áp dụng ưu đãi)'):'';
-   L.push(`${i+1}. ${pName(p)}${it.q>1?' x'+it.q:''} - ${F(v[2]*it.q)}${na}`);
+   const quoteName=pName(p)+(it.c&&!en?' '+it.c.toLocaleLowerCase('vi-VN'):'');
+   L.push(`${i+1}. ${quoteName}${it.q>1?' x'+it.q:''} - ${F(v[2]*it.q)}${na}`);
    if(en){const op=[colorEN(it.c),it.s&&('size '+it.s)].filter(Boolean).join(', ');if(op)L.push('Option: '+op)}
    if(matLine(p,it.c)&&$('#mat').checked)L.push(matLine(p,it.c));
    if(p.h&&$('#link').checked)L.push('https://realclothes.co/products/'+p.h);});
-  const oLab=$('#dName').value.trim()||(autoOn()?gPct()+'%':$('#dType').value==='%'?gPct()+'%':F(r.other));
+  const oLab=$('#dName').value.trim()||(autoOn()?gPct()+'%':$('#dType').value==='%'?gPct()+'%':'FLASH SALE');
   const tot=(after,lab)=>after<r.sub?(en?`Total: ${F(r.sub)}, after ${lab} discount: ${F(after)}`:`Tổng: ${fm(r.sub)} giảm ${lab} còn ${fm(after)}`):(en?`Total: ${F(r.sub)}`:`Tổng: ${fm(r.sub)}`);
   if(mode==='promo'&&r.pct)L.push(tot(r.sub-r.promoDisc,'ƯU ĐÃI '+r.pct+'%'));
   else L.push(tot(r.sub-r.other,oLab));
@@ -538,14 +539,14 @@ function renderQ(){
   H.push(`<div class="l"><span>Số món hợp lệ</span><span>${r.eligibleCount} món</span></div>`);
   if(r.pct)H.push(`<div class="l"><span>Ưu đãi mua nhiều (${r.pct}%)</span><span>-${fm(r.promoDisc)} → ${fm(r.sub-r.promoDisc)}</span></div>`);
   else H.push(`<div class="l"><span>Ưu đãi mua nhiều</span><span>${r.eligibleCount} món hợp lệ, cần từ 2 món</span></div>`);
-  if(r.other)H.push(`<div class="l"><span>${esc($('#dName').value.trim()||'Ưu đãi riêng')}</span><span>-${fm(r.other)}</span></div>`);
+  if(r.other)H.push(`<div class="l"><span>${esc($('#dName').value.trim()||'FLASH SALE')}</span><span>-${fm(r.other)}</span></div>`);
   H.push(`<div class="modes">Báo cho khách:
    ${[['promo','Ưu đãi mua nhiều'],['none','Không áp dụng / ưu đãi riêng']].map(([k,l])=>`<label><input type="radio" name="mode" value="${k}" ${m===k?'checked':''}>${l}</label>`).join('')}</div>`);
   const excluded=Q.filter(it=>!elig(gp(it))).map(it=>gp(it).n);
   if(excluded.length)H.push(`<div class="hint">Không tính vào ưu đãi: ${uniq(excluded).map(esc).join(', ')} (hàng sale / phụ kiện).</div>`);
   if(r.pct)H.push(`<div class="hint">Ưu đãi ${r.pct}% chỉ tính trên giá các món hợp lệ; không cộng chung với chương trình hoặc mã giảm khác. Đơn đổi không áp dụng.</div>`);
  }else{
-  if(r.other)H.push(`<div class="l"><span>${esc($('#dName').value.trim()||'Ưu đãi riêng')}</span><span>-${fm(r.other)}</span></div>`);
+  if(r.other)H.push(`<div class="l"><span>${esc($('#dName').value.trim()||'FLASH SALE')}</span><span>-${fm(r.other)}</span></div>`);
   H.push('<div class="hint">Chương trình mua nhiều giảm nhiều chưa hoặc đã hết thời gian áp dụng.</div>');
  }
  const pay=m==='promo'&&r.pct? r.sub-r.promoDisc : r.sub-r.other;
